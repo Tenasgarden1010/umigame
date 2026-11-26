@@ -1,0 +1,762 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>リバーシ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+/* Layout: one-screen app. Home = CPU game / two players on one device / online room / rules; game = score bar, board, controls. */
+:root {
+  --bg: #ecebe4; --surface: #f9f8f3; --sunk: #deddd3; --ink: #1c1d1a; --muted: #5c5e55; --line: #cac8bb;
+  --accent: #0047c2; --accent-ink: #ffffff; --accent-soft: #dbe6fb;
+  --board: #2d7a52; --board-2: #246644; --grid: rgba(0, 0, 0, .32); --star: rgba(0, 0, 0, .45);
+  --black: #1b1c1f; --black-hi: #4a4c52; --white: #f7f5ee; --white-lo: #cfcabb;
+  --hint: rgba(255, 255, 255, .38); --last: #f6aa00;
+  --win: #0047c2; --win-bg: #dbe6fb; --no: #c43800; --no-bg: #fbe3d6; --wait-bg: #f1ead2;
+  --font-display: "Dela Gothic One", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
+  --font-body: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101311; --surface: #191d1a; --sunk: #0c0f0d; --ink: #e3e7e2; --muted: #99a29a; --line: #2c342e;
+    --accent: #4dc4ff; --accent-ink: #04202e; --accent-soft: #14303f;
+    --board: #1f5c3d; --board-2: #194d33; --grid: rgba(0, 0, 0, .45); --star: rgba(0, 0, 0, .6);
+    --hint: rgba(255, 255, 255, .3);
+    --win: #4dc4ff; --win-bg: #14303f; --no: #ff8a5c; --no-bg: #3a2016; --wait-bg: #33301a; color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.7; }
+[hidden] { display: none !important; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.app { height: 100%; display: flex; flex-direction: column; max-width: 640px; margin: 0 auto;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 8px 14px; font-weight: 500; }
+.btn:hover { border-color: var(--accent); }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+.btn.ghost { background: transparent; }
+.btn.small { padding: 3px 10px; font-size: 13px; }
+.btn.armed { background: var(--no-bg); color: var(--no); border-color: var(--no); }
+.label { font-size: 12px; letter-spacing: .08em; color: var(--muted); font-weight: 700; }
+.err { color: var(--no); font-size: 13px; margin: 0; }
+.muted { color: var(--muted); }
+input.text { border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 8px 10px; width: 100%; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.banner { background: var(--wait-bg); color: var(--ink); border-radius: 10px; padding: 8px 12px; font-size: 13px; margin: 0; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: transparent; padding: 6px 12px; font-size: 14px; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.seg button + button { border-left: 1px solid var(--line); }
+
+.home { flex: 1; min-height: 0; overflow-y: auto; padding-block: 28px 40px; display: flex; flex-direction: column; gap: 22px; }
+.credit { margin: 0; font-size: 12px; color: var(--muted); text-align: center; letter-spacing: .05em; }
+.brand { display: flex; flex-direction: column; gap: 6px; }
+.brand h1 { font-family: var(--font-display); font-weight: 400; font-size: clamp(36px, 9vw, 52px); line-height: 1.15; margin: 0; letter-spacing: .04em; }
+.brand .tag { color: var(--accent); font-size: 13px; letter-spacing: .25em; font-weight: 700; }
+.brand p { margin: 4px 0 0; max-width: 34em; color: var(--muted); }
+.brand .mini { display: flex; gap: 6px; margin-top: 6px; }
+.brand .mini .disc { width: 30px; height: 30px; position: static; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.panel h2 { font-size: 18px; margin: 0; }
+.panel p { margin: 0; }
+.stats { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.stats b { color: var(--ink); font-size: 15px; }
+.rules { margin: 0; padding-left: 1.3em; color: var(--muted); font-size: 14px; }
+.check { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+
+.top { flex: none; display: flex; align-items: center; gap: 8px; padding-block: 12px 10px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.top .name { font-family: var(--font-display); font-size: 17px; }
+.top .where { color: var(--muted); font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
+.top .spacer { flex: 1; }
+.main { flex: 1; min-height: 0; overflow-y: auto; padding-block: 10px calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.main > * { width: 100%; }
+.status { border-radius: 12px; padding: 8px 14px; background: var(--accent-soft); font-weight: 700; text-align: center; }
+.status.wait { background: var(--wait-bg); }
+.status.mine { background: var(--accent); color: var(--accent-ink); }
+.status small { display: block; font-weight: 500; font-size: 13px; }
+.status .pass { font-family: var(--font-display); font-weight: 400; font-size: 18px; letter-spacing: .05em; }
+
+/* Score bar: one pill per side; the side to move gets an accent underline and a "番" tag (not color alone). */
+.score { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.side { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; min-width: 0; position: relative; }
+.side.turn { border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
+.side .disc { position: static; width: 26px; height: 26px; flex: none; }
+.side .who { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side .who small { display: block; font-weight: 500; color: var(--muted); font-size: 11px; }
+.side .n { font-family: var(--font-display); font-size: 24px; font-variant-numeric: tabular-nums; line-height: 1; }
+.side .tagturn { position: absolute; top: -9px; right: 8px; background: var(--accent); color: var(--accent-ink); font-size: 10px; font-weight: 700; border-radius: 6px; padding: 0 6px; line-height: 16px; }
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-right: 4px; vertical-align: middle; }
+.dot.off { background: transparent; border: 1.5px solid var(--muted); }
+
+.board { position: relative; width: min(100%, calc(100dvh - 290px)); min-width: 260px; aspect-ratio: 1; margin: 0 auto; background: linear-gradient(160deg, var(--board), var(--board-2));
+  border-radius: 10px; padding: 6px; box-shadow: 0 4px 0 rgba(0,0,0,.25), inset 0 0 0 2px rgba(0,0,0,.25); display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr); user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.cell { position: relative; border: 0; padding: 0; margin: 0; background: transparent; border-right: 1px solid var(--grid); border-bottom: 1px solid var(--grid); }
+.cell:nth-child(8n) { border-right: 0; }
+.cell:nth-child(n+57) { border-bottom: 0; }
+.cell:disabled { cursor: default; }
+.cell.legal { cursor: pointer; }
+.cell.legal::after { content: ""; position: absolute; left: 50%; top: 50%; width: 24%; height: 24%; transform: translate(-50%, -50%); border-radius: 50%; background: var(--hint); }
+.cell.legal.nohint::after { display: none; }
+.cell.legal:hover::after { width: 34%; height: 34%; }
+.star { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: var(--star); transform: translate(-50%, -50%); pointer-events: none; }
+.disc { position: absolute; inset: 9%; border-radius: 50%; pointer-events: none; }
+.disc.b { background: radial-gradient(circle at 35% 30%, var(--black-hi), var(--black) 62%); box-shadow: 0 2px 0 rgba(0,0,0,.45); }
+.disc.w { background: radial-gradient(circle at 35% 30%, #fff, var(--white) 55%, var(--white-lo)); box-shadow: 0 2px 0 rgba(0,0,0,.35); }
+.cell.last::before { content: ""; position: absolute; left: 50%; top: 50%; width: 16%; height: 16%; transform: translate(-50%, -50%); border-radius: 50%; background: var(--last); z-index: 2; box-shadow: 0 0 0 2px rgba(0,0,0,.35); }
+.disc.drop { animation: drop .28s cubic-bezier(.2,.9,.3,1.3) both; }
+.disc.flip { animation: flip var(--dur, .42s) ease-in-out both; }
+.disc.flip.b { --from: radial-gradient(circle at 35% 30%, #fff, var(--white) 55%, var(--white-lo)); }
+.disc.flip.w { --from: radial-gradient(circle at 35% 30%, var(--black-hi), var(--black) 62%); }
+@keyframes drop { 0% { transform: scale(1.5); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes flip { 0% { transform: scaleX(1); background: var(--from); } 49.9% { transform: scaleX(0); background: var(--from); } 50% { transform: scaleX(0); } 100% { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .disc.drop, .disc.flip { animation-duration: 1ms; } }
+
+.controls { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.result { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 6px; align-items: center; text-align: center; }
+.result h2 { font-family: var(--font-display); font-weight: 400; font-size: 28px; margin: 0; }
+.result.won h2 { color: var(--win); }
+.result.lost h2 { color: var(--no); }
+.result p { margin: 0; color: var(--muted); }
+.thinking { display: inline-block; animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: .4; } }
+.center { margin: auto; text-align: center; padding: 24px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="app" id="app"><p class="center">読み込み中…</p></div>
+<script src="../firebase-config.js"></script>
+<script type="module">
+const $app = document.getElementById("app");
+const FB = "https://www.gstatic.com/firebasejs/10.12.2/";
+const ROOM_TTL = 12 * 60 * 60 * 1000;
+const PASS_MS = 1400;
+
+// ---------- helpers ----------
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "class") el.className = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat(Infinity)) if (k != null && k !== false) el.append(k instanceof Node ? k : String(k));
+  return el;
+}
+const local = {
+  get(k, d) { try { const v = localStorage.getItem("reversi:" + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("reversi:" + k, JSON.stringify(v)); } catch {} },
+};
+const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), b => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
+const clip = (s, n) => String(s ?? "").slice(0, n);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+// The passphrase itself is never stored; rooms are keyed by a hash of it ("rv" keeps them apart from the other games' rooms).
+function roomKey(pass) {
+  const s = pass.normalize("NFKC").trim().toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace(/\s+/g, "");
+  let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995;
+  for (const ch of s) { const c = ch.codePointAt(0); a = Math.imul(a ^ c, 0x01000193) >>> 0; b = Math.imul(b ^ c, 0x5bd1e995) >>> 0; b ^= b >>> 13; }
+  return "rv" + a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
+}
+
+// ---------- rules ----------
+// A board is a 64-char string: "." empty, "b" black, "w" white. Black moves first.
+const START = (() => { const a = Array(64).fill("."); a[27] = a[36] = "w"; a[28] = a[35] = "b"; return a.join(""); })();
+const DIRS = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+const other = c => (c === "b" ? "w" : "b");
+const COLOR = { b: "黒", w: "白" };
+// Precomputed rays from every square, so the AI's inner loop is just array walks.
+const RAYS = Array.from({ length: 64 }, (_, i) => DIRS.map(([dr, dc]) => {
+  const ray = []; let r = (i >> 3) + dr, c = (i & 7) + dc;
+  while (r >= 0 && r < 8 && c >= 0 && c < 8) { ray.push(r * 8 + c); r += dr; c += dc; }
+  return ray;
+}).filter(r => r.length > 1));
+
+// Numeric board for search: Int8Array, 1 = black, -1 = white.
+function flipsOf(b, i, p) {
+  if (b[i] !== 0) return null;
+  let out = null;
+  for (const ray of RAYS[i]) {
+    let k = 0;
+    while (k < ray.length && b[ray[k]] === -p) k++;
+    if (k > 0 && k < ray.length && b[ray[k]] === p) { out = out || []; for (let j = 0; j < k; j++) out.push(ray[j]); }
+  }
+  return out;
+}
+function canMove(b, i, p) {
+  if (b[i] !== 0) return false;
+  for (const ray of RAYS[i]) {
+    let k = 0;
+    while (k < ray.length && b[ray[k]] === -p) k++;
+    if (k > 0 && k < ray.length && b[ray[k]] === p) return true;
+  }
+  return false;
+}
+function movesOf(b, p) { const m = []; for (let i = 0; i < 64; i++) if (canMove(b, i, p)) m.push(i); return m; }
+const toNum = s => Int8Array.from(s, ch => (ch === "b" ? 1 : ch === "w" ? -1 : 0));
+const pnum = c => (c === "b" ? 1 : -1);
+const legalOf = (board, color) => movesOf(toNum(board), pnum(color));
+function count(board) { let b = 0, w = 0; for (const ch of board) { if (ch === "b") b++; else if (ch === "w") w++; } return { b, w }; }
+function play(board, i, color) {
+  const f = flipsOf(toNum(board), i, pnum(color));
+  if (!f) return null;
+  const a = board.split(""); a[i] = color; for (const j of f) a[j] = color;
+  return { board: a.join(""), flips: f };
+}
+
+// ---------- CPU ----------
+const W = [
+  100, -25, 10, 5, 5, 10, -25, 100,
+  -25, -50, -2, -2, -2, -2, -50, -25,
+  10, -2, 1, 0, 0, 1, -2, 10,
+  5, -2, 0, -1, -1, 0, -2, 5,
+  5, -2, 0, -1, -1, 0, -2, 5,
+  10, -2, 1, 0, 0, 1, -2, 10,
+  -25, -50, -2, -2, -2, -2, -50, -25,
+  100, -25, 10, 5, 5, 10, -25, 100,
+];
+// Squares next to a corner are only dangerous while that corner is still empty.
+const CORNER_NEIGH = [[0, [1, 8, 9]], [7, [6, 15, 14]], [56, [48, 57, 49]], [63, [62, 55, 54]]];
+function evaluate(b, p, empties) {
+  let pos = 0;
+  for (let i = 0; i < 64; i++) if (b[i]) pos += W[i] * b[i];
+  for (const [c, ns] of CORNER_NEIGH) if (b[c]) for (const n of ns) if (b[n]) pos -= W[n] * b[n] - 4 * b[n];
+  const my = movesOf(b, p).length, op = movesOf(b, -p).length;
+  let s = pos * p + (my - op) * 7;
+  if (empties < 16) { let d = 0; for (let i = 0; i < 64; i++) d += b[i]; s += d * p * (16 - empties) * 0.6; }
+  return s;
+}
+function finalScore(b, p) { let d = 0, e = 0; for (let i = 0; i < 64; i++) { d += b[i]; if (!b[i]) e++; } d *= p; if (d > 0) d += e; else if (d < 0) d -= e; return d * 1000; }
+const ORDER = Array.from({ length: 64 }, (_, i) => i).sort((a, b) => W[b] - W[a]);
+class Timeout extends Error {}
+function search(b, p, depth, alpha, beta, ctx, passed) {
+  if ((++ctx.nodes & 1023) === 0 && performance.now() > ctx.deadline) throw new Timeout();
+  const empties = ctx.empties;
+  if (depth === 0) return evaluate(b, p, empties);
+  let best = -Infinity, any = false;
+  for (const i of ORDER) {
+    const f = flipsOf(b, i, p); if (!f) continue;
+    any = true;
+    b[i] = p; for (const j of f) b[j] = p; ctx.empties--;
+    const v = -search(b, -p, depth - 1, -beta, -alpha, ctx, false);
+    b[i] = 0; for (const j of f) b[j] = -p; ctx.empties++;
+    if (v > best) best = v;
+    if (v > alpha) alpha = v;
+    if (alpha >= beta) break;
+  }
+  if (!any) {
+    if (passed) return finalScore(b, p);
+    return -search(b, -p, depth, -beta, -alpha, ctx, true);
+  }
+  return best;
+}
+function rootSearch(b, p, depth, ctx, first) {
+  const moves = movesOf(b, p).sort((x, y) => (x === first ? -1 : y === first ? 1 : W[y] - W[x]));
+  let best = moves[0], bestV = -Infinity, alpha = -Infinity;
+  const scores = {};
+  for (const i of moves) {
+    const f = flipsOf(b, i, p);
+    b[i] = p; for (const j of f) b[j] = p; ctx.empties--;
+    let v;
+    try { v = -search(b, -p, depth - 1, -Infinity, -alpha, ctx, false); }
+    finally { b[i] = 0; for (const j of f) b[j] = -p; ctx.empties++; }
+    scores[i] = v;
+    if (v > bestV) { bestV = v; best = i; }
+    if (v > alpha) alpha = v;
+  }
+  return { best, bestV, scores };
+}
+// level: 0 = やさしい, 1 = ふつう, 2 = つよい
+function cpuMove(board, color, level) {
+  const b = toNum(board), p = pnum(color);
+  const moves = movesOf(b, p);
+  if (moves.length <= 1) return moves[0];
+  let empties = 0; for (let i = 0; i < 64; i++) if (!b[i]) empties++;
+  if (level === 0) {
+    // Mostly greedy by square value, with plenty of noise so it makes beginner mistakes.
+    const pick = moves.map(i => ({ i, v: W[i] * 0.5 + flipsOf(b, i, p).length * 3 + Math.random() * 60 }));
+    return pick.sort((x, y) => y.v - x.v)[0].i;
+  }
+  if (level === 1) {
+    const ctx = { nodes: 0, deadline: Infinity, empties };
+    const { scores } = rootSearch(b, p, 2, ctx);
+    // A little randomness among nearly equal moves so games differ.
+    const arr = moves.map(i => ({ i, v: scores[i] + Math.random() * 18 }));
+    return arr.sort((x, y) => y.v - x.v)[0].i;
+  }
+  // Strong: iterative deepening within a time budget; solves the endgame exactly when few squares remain.
+  const exact = empties <= 12;
+  const ctx = { nodes: 0, deadline: performance.now() + (exact ? 2600 : 1100), empties };
+  let best = moves.sort((x, y) => W[y] - W[x])[0];
+  const maxD = exact ? empties : 10;
+  for (let d = exact ? Math.min(empties, 6) : 2; d <= maxD; d++) {
+    try { best = rootSearch(b, p, d, ctx, best).best; } catch (e) { if (e instanceof Timeout) break; throw e; }
+    if (exact && d === empties) break;
+  }
+  return best;
+}
+
+// ---------- backends ----------
+async function firebaseBackend(cfg) {
+  const app = await import(FB + "firebase-app.js");
+  const d = await import(FB + "firebase-database.js");
+  const db = d.getDatabase(app.initializeApp(cfg));
+  const r = p => d.ref(db, p);
+  return {
+    demo: false,
+    listen: (p, cb, onErr) => d.onValue(r(p), s => cb(s.val()), e => onErr && onErr(e)),
+    get: async p => (await d.get(r(p))).val(),
+    set: (p, v) => d.set(r(p), v),
+    update: (p, v) => d.update(r(p), v),
+    remove: p => d.remove(r(p)),
+    onDisconnectRemove: p => d.onDisconnect(r(p)).remove(),
+  };
+}
+function setPath(obj, path, val) {
+  const ks = path.split("/"); let o = obj;
+  for (const k of ks.slice(0, -1)) { if (typeof o[k] !== "object" || o[k] === null) o[k] = {}; o = o[k]; }
+  if (val == null) delete o[ks[ks.length - 1]]; else o[ks[ks.length - 1]] = val;
+}
+// Demo mode: the "database" is localStorage, shared only between tabs of this browser.
+function demoBackend() {
+  const KEY = "reversi-demo-db", subs = new Set();
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
+  const parts = p => p.split("/").filter(Boolean);
+  const at = (t, p) => parts(p).reduce((o, k) => (o == null ? null : o[k] ?? null), t);
+  const put = (t, p, v) => setPath(t, parts(p).join("/"), v == null ? null : JSON.parse(JSON.stringify(v)));
+  const notify = () => { const t = load(); subs.forEach(s => { const v = at(t, s.p), j = JSON.stringify(v); if (j !== s.last) { s.last = j; s.cb(v); } }); };
+  const write = fn => { const t = load(); fn(t); try { localStorage.setItem(KEY, JSON.stringify(t)); } catch {} ; notify(); };
+  addEventListener("storage", e => { if (e.key === KEY) notify(); });
+  return {
+    demo: true,
+    listen(p, cb) { const s = { p, cb, last: undefined }; subs.add(s); setTimeout(() => { const v = at(load(), p); s.last = JSON.stringify(v); cb(v); }); return () => subs.delete(s); },
+    get: async p => at(load(), p),
+    set: async (p, v) => write(t => put(t, p, v)),
+    update: async (p, obj) => write(t => { for (const [k, v] of Object.entries(obj)) put(t, p + "/" + k, v); }),
+    remove: async p => write(t => put(t, p, null)),
+    onDisconnectRemove() {},
+  };
+}
+
+// ---------- state ----------
+// One game shape for every mode: { no, board, turn:"b"|"w", seq, last:index|-1, passed:""|"b"|"w", black:<id> }.
+// CPU and same-device games live in memory (and localStorage); online it lives at rooms/<key>/game and only the player to move writes it.
+const LEVELS = ["やさしい", "ふつう", "つよい"];
+const S = {
+  db: null, screen: "home", err: "", busy: false,
+  name: local.get("name", "") || (() => { try { return JSON.parse(localStorage.getItem("yatzy:name")) || JSON.parse(localStorage.getItem("hitblow:name")) || ""; } catch { return ""; } })(),
+  pid: null, key: null, pass: "", room: undefined,
+  cg: null, hist: [], level: local.get("level", 1), cpuColor: local.get("cpuColor", "w"), hints: local.get("hints", true),
+  thinking: false, tok: 0, shown: null, anim: null, recorded: "",
+};
+let unsubRoom = null;
+const roomPath = p => `rooms/${S.key}` + (p ? "/" + p : "");
+const touch = () => ({ updatedAt: Date.now() });
+const newGame = (no, black, seq) => ({ no, board: START, turn: "b", seq: seq || 0, last: -1, passed: "", black });
+
+function view() {
+  const mode = S.screen;
+  let g, names, myColor = null, role = "player", online = () => true, sub = {};
+  if (mode === "cpu") {
+    g = S.cg; myColor = other(S.cpuColor);
+    names = { [myColor]: "あなた", [S.cpuColor]: `CPU` };
+    sub = { [S.cpuColor]: LEVELS[S.level] };
+  } else if (mode === "local") {
+    g = S.cg; names = { b: "黒の人", w: "白の人" };
+  } else {
+    const r = S.room; if (!r) return null;
+    g = r.game || newGame(1, r.hostId);
+    const host = r.hostId, guest = r.guestId || null;
+    role = S.pid === host || (guest && S.pid === guest) ? "player" : "watch";
+    const blackId = g.black || host, whiteId = blackId === host ? guest : host;
+    const ids = { b: blackId, w: whiteId };
+    const nm = id => (id === host ? r.hostName || "部屋を作った人" : id ? r.guestName || "相手" : "（待っています）");
+    names = { b: nm(blackId), w: nm(whiteId) };
+    if (role === "player") { myColor = S.pid === blackId ? "b" : "w"; names[myColor] = "あなた"; }
+    online = c => !!(ids[c] && r.members && r.members[ids[c]]);
+    if (!guest) return { g, names, myColor, role, online, mode, phase: "wait", legal: [], c: count(g.board), ids };
+    sub.ids = ids;
+  }
+  const legal = legalOf(g.board, g.turn);
+  const over = !legal.length && !legalOf(g.board, other(g.turn)).length;
+  const phase = over ? "over" : "play";
+  const mustPass = !over && !legal.length;
+  const myTurn = phase === "play" && !mustPass && (mode === "local" || (role === "player" && g.turn === myColor));
+  return { g, names, sub, myColor, role, online, mode, phase, legal, mustPass, myTurn, c: count(g.board) };
+}
+
+// ---------- game actions ----------
+async function patchGame(p) {
+  if (S.screen === "room") {
+    await S.db.update(roomPath("game"), p);
+    S.db.update(roomPath(), touch());
+  } else {
+    Object.assign(S.cg, p);
+    local.set(S.screen, { g: S.cg, hist: S.hist.slice(-70), level: S.level, cpuColor: S.cpuColor, recorded: S.recorded });
+    afterChange();
+  }
+}
+function moveP(g, i) {
+  const r = play(g.board, i, g.turn);
+  if (!r) return null;
+  return { board: r.board, turn: other(g.turn), seq: (g.seq || 0) + 1, last: i, passed: "" };
+}
+function tapCell(i) {
+  const v = view(); if (!v || !v.myTurn || S.thinking) return;
+  if (!v.legal.includes(i)) return;
+  if (S.screen !== "room") S.hist.push({ ...S.cg });
+  patchGame(moveP(v.g, i));
+}
+function undo() {
+  if (S.screen !== "cpu" || !S.hist.length) return;
+  S.tok++; S.thinking = false;
+  // Back to the last position where it was the player's move.
+  const playable = g => g.turn !== S.cpuColor && legalOf(g.board, g.turn).length > 0;
+  let g = S.hist.pop();
+  while (!playable(g) && S.hist.length) g = S.hist.pop();
+  S.cg = { ...g };
+  S.shown = null;
+  patchGame({});
+}
+
+// Runs after every state change: animations, CPU turn, automatic passes, results.
+function afterChange() {
+  const v = view(); if (!v) { render(); return; }
+  // Work out what changed since the last board on screen, to animate just that.
+  if (S.shown && S.shown.board !== v.g.board && v.g.seq !== S.shown.seq) {
+    const cells = new Map();
+    const lastI = v.g.last;
+    for (let i = 0; i < 64; i++) {
+      const a = S.shown.board[i], b = v.g.board[i];
+      if (a === b) continue;
+      if (a === "." && b !== ".") cells.set(i, { t: "drop", d: 0 });
+      else if (a !== "." && b !== ".") cells.set(i, { t: "flip", d: 0 });
+    }
+    if (lastI >= 0 && v.g.seq === S.shown.seq + 1) {
+      const lr = lastI >> 3, lc = lastI & 7;
+      for (const [i, c] of cells) if (c.t === "flip") c.d = 90 + 70 * (Math.max(Math.abs((i >> 3) - lr), Math.abs((i & 7) - lc)) - 1);
+    }
+    S.anim = { cells, start: performance.now() };
+  } else if (!S.shown || v.g.board !== S.shown.board) S.anim = null;
+  S.shown = { board: v.g.board, seq: v.g.seq };
+  render();
+
+  const tok = ++S.tok;
+  const alive = () => tok === S.tok;
+  if (v.phase === "over") { recordResult(v); return; }
+  if (v.phase !== "play") return;
+  const animMs = S.anim ? 520 + Math.max(0, ...[...S.anim.cells.values()].map(c => c.d)) : 0;
+  // Pass: whoever is to move writes it (in CPU mode the CPU passes for itself, and the player's pass is automatic too).
+  if (v.mustPass) {
+    const writer = v.mode !== "room" || (v.role === "player" && v.g.turn === v.myColor);
+    if (!writer) return;
+    (async () => {
+      await sleep(animMs + PASS_MS); if (!alive()) return;
+      if (S.screen !== "room") S.hist.push({ ...S.cg });
+      patchGame({ turn: other(v.g.turn), seq: (v.g.seq || 0) + 1, passed: v.g.turn });
+    })();
+    return;
+  }
+  if (v.mode === "cpu" && v.g.turn === S.cpuColor) {
+    S.thinking = true; render();
+    (async () => {
+      const t0 = performance.now();
+      await sleep(animMs); await nextFrame(); if (!alive()) return;
+      const i = cpuMove(v.g.board, S.cpuColor, S.level);
+      const wait = 450 + Math.random() * 350 - (performance.now() - t0 - animMs);
+      if (wait > 0) await sleep(wait);
+      if (!alive()) return;
+      S.thinking = false;
+      S.hist.push({ ...S.cg });
+      patchGame(moveP(S.cg, i));
+    })();
+  } else if (S.thinking) { S.thinking = false; render(); }
+}
+function recordResult(v) {
+  if (v.mode !== "cpu") return;
+  const id = `${v.g.no}`;
+  if (S.recorded === id) return;
+  S.recorded = id;
+  const me = v.myColor, d = v.c[me] - v.c[other(me)];
+  const rec = local.get("record", {});
+  const r = rec[S.level] || { win: 0, lose: 0, draw: 0 };
+  r[d > 0 ? "win" : d < 0 ? "lose" : "draw"]++;
+  rec[S.level] = r; local.set("record", rec);
+  local.set("cpu", null);
+}
+
+// ---------- modes ----------
+function startCpu(resume) {
+  S.tok++;
+  const saved = local.get("cpu", null);
+  if (resume && saved && saved.g) { S.cg = saved.g; S.hist = saved.hist || []; S.level = saved.level ?? S.level; S.cpuColor = saved.cpuColor || S.cpuColor; S.recorded = saved.recorded || ""; }
+  else { S.cg = newGame((local.get("cpuNo", 0) || 0) + 1, "me"); S.hist = []; S.recorded = ""; local.set("cpuNo", S.cg.no); }
+  Object.assign(S, { screen: "cpu", shown: null, anim: null, thinking: false, err: "" });
+  patchGame({});
+}
+function startLocal(resume) {
+  S.tok++;
+  const saved = local.get("local", null);
+  if (resume && saved && saved.g) { S.cg = saved.g; S.hist = saved.hist || []; }
+  else { S.cg = newGame(1, "b"); S.hist = []; }
+  Object.assign(S, { screen: "local", shown: null, anim: null, thinking: false, err: "", recorded: "" });
+  patchGame({});
+}
+function goHome() {
+  S.tok++;
+  if (unsubRoom) { unsubRoom(); unsubRoom = null; if (S.key && S.room) S.db.remove(`rooms/${S.key}/members/${S.pid}`).catch(() => {}); }
+  Object.assign(S, { screen: "home", key: null, room: undefined, anim: null, shown: null, thinking: false });
+  render();
+}
+
+// ---------- online rooms ----------
+function readLobby() {
+  S.name = clip(document.getElementById("name").value.trim(), 16);
+  S.pass = clip(document.getElementById("pass").value, 40);
+  local.set("name", S.name);
+  if (!S.name) return fail("名前を入れてください。");
+  if (S.pass.trim().length < 3) return fail("合言葉は3文字以上にしてください。");
+  return true;
+}
+function fail(msg) { S.err = msg; S.busy = false; render(); return false; }
+async function createRoom() {
+  if (!readLobby()) return;
+  S.busy = true; S.err = ""; render();
+  try {
+    const key = roomKey(S.pass), now = Date.now();
+    const cur = await S.db.get("rooms/" + key);
+    if (cur && cur.hostId !== S.pid && now - (cur.updatedAt || 0) < ROOM_TTL) return fail("この合言葉の部屋はもう使われています。別の合言葉にしてください。");
+    await S.db.set("rooms/" + key, { hostId: S.pid, hostName: S.name, game: newGame(1, S.pid), createdAt: now, updatedAt: now });
+    enter(key);
+  } catch (e) { fail("部屋を作れませんでした。通信状態を確認してください。"); console.error(e); }
+}
+async function joinRoom() {
+  if (!readLobby()) return;
+  S.busy = true; S.err = ""; render();
+  try {
+    const key = roomKey(S.pass);
+    const cur = await S.db.get("rooms/" + key);
+    if (!cur || !cur.game) return fail("その合言葉の部屋は見つかりません。相手に合言葉を確かめてください。");
+    if (cur.hostId !== S.pid && !cur.guestId) await S.db.update("rooms/" + key, { guestId: S.pid, guestName: S.name, ...touch() });
+    enter(key);
+  } catch (e) { fail("部屋に入れませんでした。通信状態を確認してください。"); console.error(e); }
+}
+function enter(key) {
+  Object.assign(S, { key, screen: "room", room: undefined, busy: false, err: "", anim: null, shown: null });
+  local.set("last", { pass: S.pass });
+  S.db.set(`rooms/${key}/members/${S.pid}`, { name: S.name, joinedAt: Date.now() }).catch(() => {});
+  S.db.onDisconnectRemove(`rooms/${key}/members/${S.pid}`);
+  if (unsubRoom) unsubRoom();
+  unsubRoom = S.db.listen("rooms/" + key, v => {
+    if (v == null && S.room !== undefined) { goHome(); S.err = "部屋が閉じられました。"; render(); return; }
+    S.room = v; afterChange();
+  }, () => { goHome(); S.err = "部屋を読み込めませんでした。"; render(); });
+  render();
+}
+async function nextGame() {
+  const v = view();
+  if (v.mode === "cpu") { startCpu(false); return; }
+  if (v.mode === "local") { startLocal(false); return; }
+  // Colors swap every game, so both players get to move first.
+  const r = S.room, black = v.g.black === r.hostId ? r.guestId : r.hostId;
+  await S.db.update(roomPath(), { game: newGame((v.g.no || 1) + 1, black, v.g.seq), ...touch() });
+}
+async function closeRoom() { await S.db.remove(roomPath()); }
+
+// Two-step button: first press arms it, second press within 4s runs it.
+function confirmBtn(label, armed, run, cls = "btn small ghost") {
+  const b = h("button", { class: cls, type: "button" }, label); let t;
+  b.addEventListener("click", () => {
+    if (b.classList.contains("armed")) { clearTimeout(t); b.classList.remove("armed"); b.textContent = label; run(); return; }
+    b.classList.add("armed"); b.textContent = armed;
+    t = setTimeout(() => { b.classList.remove("armed"); b.textContent = label; }, 4000);
+  });
+  return b;
+}
+
+// ---------- render ----------
+function render() {
+  const keep = {};
+  document.querySelectorAll("input[id]").forEach(el => (keep[el.id] = el.value));
+  const act = document.activeElement, focusId = act && act.id;
+  $app.replaceChildren(S.screen === "home" ? home() : game());
+  for (const [id, v] of Object.entries(keep)) { const el = document.getElementById(id); if (el && v != null) el.value = v; }
+  const back = focusId && document.getElementById(focusId);
+  if (back) back.focus({ preventScroll: true });
+}
+const discEl = (c, cls = "") => h("span", { class: `disc ${c} ${cls}`, "aria-hidden": "true" });
+
+function home() {
+  const last = local.get("last", {}), saved = local.get("cpu", null), savedL = local.get("local", null);
+  const resumable = saved && saved.g && saved.g.board !== START && !saved.recorded;
+  const resumableL = savedL && savedL.g && savedL.g.board !== START && legalOf(savedL.g.board, "b").length + legalOf(savedL.g.board, "w").length > 0;
+  const rec = local.get("record", {})[S.level] || { win: 0, lose: 0, draw: 0 };
+  return h("main", { class: "home" },
+    h("header", { class: "brand" },
+      h("span", { class: "tag" }, "はさんで、ひっくり返す"),
+      h("h1", null, "リバーシ"),
+      h("p", null, "黒と白の石で相手の石をはさむと、自分の色にひっくり返せます。最後に石が多いほうが勝ち。"),
+      h("div", { class: "mini" }, ["b", "w", "b", "w"].map(c => discEl(c)))),
+    S.err ? h("p", { class: "err", role: "alert" }, S.err) : null,
+    h("section", { class: "panel" },
+      h("h2", null, "ひとりで：CPUと対戦"),
+      h("div", { class: "row" }, h("span", { class: "label" }, "CPUのつよさ"),
+        h("div", { class: "seg", role: "group", "aria-label": "CPUのつよさ" },
+          LEVELS.map((l, i) => h("button", { type: "button", "aria-pressed": String(S.level === i), onclick: () => { S.level = i; local.set("level", i); render(); } }, l)))),
+      h("div", { class: "row" }, h("span", { class: "label" }, "あなたの石"),
+        h("div", { class: "seg", role: "group", "aria-label": "あなたの石" },
+          [["w", "黒（先手）"], ["b", "白（後手）"]].map(([cpu, l]) => h("button", { type: "button", "aria-pressed": String(S.cpuColor === cpu), onclick: () => { S.cpuColor = cpu; local.set("cpuColor", cpu); render(); } }, l)))),
+      h("div", { class: "stats" },
+        h("span", null, `「${LEVELS[S.level]}」との戦績 `, h("b", null, `${rec.win}勝 ${rec.lose}敗`), rec.draw ? ` ${rec.draw}分` : "")),
+      h("div", { class: "row" },
+        resumable ? h("button", { class: "btn primary", type: "button", onclick: () => startCpu(true) }, "続きから") : null,
+        h("button", { class: resumable ? "btn" : "btn primary", type: "button", onclick: () => startCpu(false) }, resumable ? "新しく始める" : "CPUと対戦する"))),
+    h("section", { class: "panel" },
+      h("h2", null, "ふたりで：1台で交代"),
+      h("p", { class: "muted", style: "font-size:14px" }, "同じスマホを渡しながら、黒と白で交代に打ちます。"),
+      h("div", { class: "row" },
+        resumableL ? h("button", { class: "btn", type: "button", onclick: () => startLocal(true) }, "続きから") : null,
+        h("button", { class: "btn", type: "button", onclick: () => startLocal(false) }, resumableL ? "新しく始める" : "1台で対戦する"))),
+    h("section", { class: "panel" },
+      h("h2", null, "ふたりで：オンライン対戦"),
+      S.db && S.db.demo ? h("p", { class: "banner" }, "デモモードです。データベースの設定がまだなので、この端末の別タブ同士でだけ遊べます。") : null,
+      h("label", { class: "field" }, h("span", { class: "label" }, "あなたの名前"),
+        h("input", { id: "name", class: "text", maxlength: "16", placeholder: "ニックネーム", value: S.name, autocomplete: "nickname" })),
+      h("label", { class: "field" }, h("span", { class: "label" }, "合言葉"),
+        h("input", { id: "pass", class: "text", maxlength: "40", placeholder: "例: しろくま123", value: last.pass || "", autocomplete: "off" }),
+        h("span", { class: "muted", style: "font-size:13px" }, "同じ合言葉を入れた2人が、同じ部屋で対戦します。ひらがな・カタカナ、全角・半角の違いは区別しません。")),
+      h("div", { class: "row" },
+        h("button", { class: "btn primary", type: "button", disabled: S.busy || !S.db, onclick: joinRoom }, "部屋に入る"),
+        h("button", { class: "btn", type: "button", disabled: S.busy || !S.db, onclick: createRoom }, "部屋を作る"))),
+    h("section", { class: "panel" },
+      h("h2", null, "遊び方"),
+      h("ol", { class: "rules" },
+        h("li", null, "黒が先手です。相手の石を自分の石ではさめるマスにだけ置けます（置けるマスに小さな点が出ます）。"),
+        h("li", null, "はさんだ石はたて・よこ・ななめ、全部まとめて自分の色にひっくり返ります。"),
+        h("li", null, "置けるマスがないときは自動でパスになります。どちらも置けなくなったら終わりで、石が多いほうの勝ちです。"),
+        h("li", null, "コツ：四すみは一度取ったら返されません。すみのとなりのマスに早く置くと、相手にすみを取られやすくなります。"),
+        h("li", null, "オンライン対戦は1回ごとに黒（先手）と白が交代します。CPU戦では「1手戻す」が使えます。")),
+      h("label", { class: "check" },
+        h("input", { type: "checkbox", checked: S.hints, onchange: e => { S.hints = e.target.checked; local.set("hints", S.hints); } }),
+        "置けるマスに点を表示する")),
+    h("p", { class: "credit" }, "開発：tenwalker"));
+}
+
+function statusLine(v) {
+  const nm = c => (v.mode === "room" && v.names[c] !== "あなた" ? `${v.names[c]}さん` : v.names[c]);
+  if (v.phase === "wait") return h("div", { class: "status wait" }, "相手が入るのを待っています",
+    h("small", null, "合言葉 ", h("span", { class: "pass" }, S.pass || "（部屋を作ったときの合言葉）"), " を相手に伝えてください"));
+  if (v.phase === "over") return null;
+  const t = v.g.turn;
+  const passNote = v.g.passed ? `${COLOR[v.g.passed]}（${nm(v.g.passed)}）は置ける所がなくパスしました。` : "";
+  if (v.mustPass) return h("div", { class: "status wait" }, `${COLOR[t]}（${nm(t)}）は置ける所がありません`, h("small", null, "パスして相手の番になります…"));
+  if (v.mode === "local") return h("div", { class: "status mine" }, `${COLOR[t]}の番です`, h("small", null, passNote || "点のあるマスをタップして置きましょう"));
+  if (v.myTurn) return h("div", { class: "status mine" }, `あなたの番です（${COLOR[t]}）`, h("small", null, passNote || "点のあるマスをタップして置きましょう"));
+  if (v.mode === "cpu") return h("div", { class: "status" }, h("span", { class: "thinking" }, "CPUが考えています…"), passNote ? h("small", null, passNote) : null);
+  if (v.role === "watch") return h("div", { class: "status" }, `${nm(t)}（${COLOR[t]}）の番です`, h("small", null, "観戦中です"));
+  return h("div", { class: "status" }, `${nm(t)}の番です`, h("small", null, passNote || (v.online(t) ? "相手が打つのを待っています" : "相手が接続していないようです。戻ってくるのを待っています")));
+}
+
+function scoreBar(v) {
+  const side = c => h("div", { class: "side" + (v.phase === "play" && v.g.turn === c ? " turn" : "") },
+    v.phase === "play" && v.g.turn === c ? h("span", { class: "tagturn" }, "番") : null,
+    discEl(c),
+    h("span", { class: "who" },
+      v.mode === "room" ? h("span", { class: "dot" + (v.online(c) ? "" : " off"), title: v.online(c) ? "接続中" : "接続していません" }) : null,
+      v.names[c], h("small", null, (v.sub && v.sub[c]) || (c === "b" ? "黒・先手" : "白・後手"))),
+    h("span", { class: "n" }, v.c[c]));
+  return h("div", { class: "score" }, side("b"), side("w"));
+}
+
+function boardEl(v) {
+  const now = performance.now();
+  const legal = new Set(v.myTurn && !S.thinking ? v.legal : []);
+  const cells = [];
+  for (let i = 0; i < 64; i++) {
+    const ch = v.g.board[i];
+    const a = S.anim && S.anim.cells.get(i);
+    let disc = null;
+    if (ch !== ".") {
+      disc = discEl(ch, a ? a.t : "");
+      if (a) disc.style.animationDelay = `${a.d - (now - S.anim.start)}ms`;
+    }
+    const r = (i >> 3) + 1, c = "abcdefgh"[i & 7];
+    const isLegal = legal.has(i);
+    cells.push(h("button", {
+      class: "cell" + (isLegal ? " legal" : "") + (isLegal && !S.hints ? " nohint" : "") + (v.g.last === i ? " last" : ""),
+      type: "button", disabled: !isLegal,
+      "aria-label": `${c}${r} ${ch === "b" ? "黒" : ch === "w" ? "白" : isLegal ? "置ける" : "空き"}`,
+      onclick: () => tapCell(i),
+    }, disc));
+  }
+  const stars = [[25, 25], [75, 25], [25, 75], [75, 75]].map(([x, y]) => h("span", { class: "star", style: `left:calc(6px + (100% - 12px) * ${x / 100});top:calc(6px + (100% - 12px) * ${y / 100})` }));
+  return h("div", { class: "board", role: "grid", "aria-label": "盤面" }, cells, stars);
+}
+
+function resultBox(v) {
+  const { b, w } = v.c;
+  let title, cls = "";
+  const me = v.myColor;
+  if (me && v.mode !== "local") {
+    const d = v.c[me] - v.c[other(me)];
+    title = d > 0 ? "あなたの勝ち！" : d < 0 ? "あなたの負け" : "引き分け";
+    cls = d > 0 ? "won" : d < 0 ? "lost" : "";
+  } else {
+    title = b > w ? "黒の勝ち！" : w > b ? "白の勝ち！" : "引き分け";
+  }
+  const host = v.mode !== "room" || (S.room && v.role === "player");
+  return h("div", { class: "result " + cls, role: "status" },
+    h("h2", null, title),
+    h("p", null, `黒 ${b} 対 白 ${w}`),
+    host ? h("button", { class: "btn primary", type: "button", onclick: nextGame }, v.mode === "room" ? "もう1局（黒白交代）" : "もう1局") : null);
+}
+
+function game() {
+  const v = view();
+  if (!v) return h("p", { class: "center" }, "部屋を読み込んでいます…");
+  const where = v.mode === "cpu" ? `CPU（${LEVELS[S.level]}）と対戦` : v.mode === "local" ? "1台で交代" : `${v.g.no || 1}局目`;
+  const controls = v.mode === "cpu"
+    ? h("div", { class: "controls" },
+        h("button", { class: "btn", type: "button", disabled: !S.hist.some(g => g.turn !== S.cpuColor && legalOf(g.board, g.turn).length > 0), onclick: undo }, "1手戻す"),
+        v.phase !== "over" ? confirmBtn("最初から", "もう一度押すとやり直し", () => startCpu(false), "btn ghost") : null)
+    : v.mode === "local" && v.phase !== "over"
+    ? h("div", { class: "controls" }, confirmBtn("最初から", "もう一度押すとやり直し", () => startLocal(false), "btn ghost"))
+    : null;
+  return h("div", { style: "display:contents" },
+    h("div", { class: "top" },
+      h("span", { class: "name" }, "リバーシ"),
+      h("span", { class: "where" }, where),
+      h("span", { class: "spacer" }),
+      h("button", { class: "btn small ghost", type: "button", onclick: goHome }, v.mode === "room" ? "退出" : "メニュー"),
+      v.mode === "room" && S.room && S.room.hostId === S.pid ? confirmBtn("部屋を閉じる", "もう一度押すと削除", closeRoom) : null),
+    h("div", { class: "main", "aria-live": "polite" },
+      v.phase === "over" ? resultBox(v) : statusLine(v),
+      scoreBar(v),
+      boardEl(v),
+      controls));
+}
+
+addEventListener("resize", () => { if (S.screen !== "home") render(); });
+
+// ---------- boot ----------
+(async () => {
+  const cfg = window.FIREBASE_CONFIG || {};
+  if (!cfg.databaseURL) { try { S.pid = sessionStorage.getItem("reversi:pid") || rid(); sessionStorage.setItem("reversi:pid", S.pid); } catch { S.pid = rid(); } }
+  else S.pid = local.get("pid", null) || (() => { const v = rid(); local.set("pid", v); return v; })();
+  render();
+  try { S.db = cfg.databaseURL ? await firebaseBackend(cfg) : demoBackend(); }
+  catch (e) { console.error(e); S.err = "データベースにつながりませんでした（CPU対戦と1台での対戦は遊べます）。"; }
+  if (S.screen === "home") render();
+})();
+</script>
+</body>
+</html>
