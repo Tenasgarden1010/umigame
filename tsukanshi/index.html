@@ -82,6 +82,30 @@ ol.items li .no { font-weight: 700; color: var(--accent); text-align: center; }
 ol.items li.sel { border-color: var(--accent); background: var(--accent-soft); }
 ol.items li.right { border-color: var(--ok); background: var(--ok-bg); }
 ol.items li.wrong { border-color: var(--ng); background: var(--ng-bg); }
+ol.items.cond li { padding: 4px 0; }
+ol.items li > div > p, ol.items li > div > .tblwrap, ol.items li > div > .kv { margin-top: 8px; }
+.tblwrap { overflow-x: auto; margin: 6px 0; }
+.tbl { border-collapse: collapse; width: 100%; font-size: 14px; line-height: 1.6; }
+.tbl th, .tbl td { border: 1px solid var(--line); padding: 6px 8px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+.tbl th { background: var(--sunk); font-weight: 700; font-size: 13px; }
+.tlabel { margin: 10px 0 0; font-size: 13px; font-weight: 700; color: var(--muted); }
+.kv { margin: 6px 0 0; display: flex; flex-direction: column; gap: 4px; }
+.kv > div { display: grid; grid-template-columns: 1.6em 1fr auto; gap: 4px 8px; align-items: baseline; }
+.kv dt { color: var(--accent); font-weight: 700; } .kv dd { margin: 0; } .kv dd.v { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kv dd.v:empty { display: none; }
+.boxed { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--bg); font-size: 14px; }
+.formula { display: inline-block; margin: 4px 0; padding: 2px 8px; background: var(--accent-soft); border-radius: 6px; font-weight: 700; }
+.small { font-size: 13px; color: var(--muted); }
+.qhtml { display: flex; flex-direction: column; gap: 10px; }
+.qhtml .stem { margin: 0; }
+.ex { border-top: 1px dashed var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.ex h4 { margin: 0; font-size: 15px; color: var(--accent); }
+.ex p { margin: 0; font-size: 15px; }
+.ex p.item { display: grid; grid-template-columns: 2.6em 1fr; gap: 4px; }
+.ex p.item b { font-variant-numeric: tabular-nums; }
+.ex p.item b.o { color: var(--ok); } .ex p.item b.x { color: var(--ng); }
+.ex .guess { font-size: 12px; color: var(--mark); background: var(--mark-bg); border-radius: 4px; padding: 0 4px; margin-left: 4px; white-space: nowrap; }
+.ex .note { font-size: 12px; }
 .qwrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 8px; }
 .qimg { display: block; width: 100%; min-width: 640px; height: auto; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
 @media (prefers-color-scheme: dark) { .qimg { filter: invert(.9) hue-rotate(180deg); } }
@@ -233,8 +257,8 @@ function footerEl() {
   return h("footer", {},
     h("p", {}, "出典：税関ホームページ「通関士試験」掲載の試験問題及び正答（",
       h("a", { href: "https://www.customs.go.jp/tsukanshi/index.htm", target: "_blank", rel: "noopener" }, "https://www.customs.go.jp/tsukanshi/index.htm"),
-      "）を加工して作成。問題文はPDFから文字を取り出して整形しており、表や計算を含む一部の問題は問題用紙の画像で表示しています。"),
-    h("p", {}, "収録範囲：第57回〜第59回の全科目（通関実務の輸出申告書・輸入（納税）申告書の作成問題を除く）。正答は税関公表のものです。解説は付けていません。出題当時の法令に基づくため、現在の法令と異なる場合があります。"),
+      "）を加工して作成。問題文はPDFから文字を取り出して整形しており、表を含む問題は表に組み直しています。"),
+    h("p", {}, "収録範囲：第57回〜第59回の全科目（通関実務の輸出申告書・輸入（納税）申告書の作成問題を除く）。正答は税関公表のものです。解説はAIが作成したもので、税関の公式解説ではありません（順次追加中）。出題当時の法令に基づくため、現在の法令と異なる場合があります。"),
     h("p", { class: "credit" }, "開発：tenwalker"));
 }
 
@@ -256,7 +280,11 @@ function question() {
   card.append(h("div", { class: "qhead" }, h("span", { class: "src" }, srcLabel(q)), h("span", { class: "tag" }, TYPE[q.t]), h("span", { class: "muted", style: "font-size:13px" }, `${q.pts}点`)));
 
   let itemsEl = null, blankEls = {};
-  if (q.img) {
+  if (q.html) {
+    const box = h("div", { class: "qhtml", html: q.html });
+    card.append(box);
+    itemsEl = box.querySelector("ol.items:not(.cond)");
+  } else if (q.img) {
     const img = h("img", { class: "qimg", src: q.img, alt: `${srcLabel(q)} の問題文（問題用紙の画像）`, loading: "eager" });
     card.append(h("div", { class: "qwrap" }, img), h("a", { class: "zoom", href: q.img, target: "_blank", rel: "noopener" }, "画像を大きく開く（横にスクロールしても読めます）"));
   } else if (q.t === "fill") {
@@ -351,10 +379,25 @@ function question() {
     const a = getAnswer(); const ok = grade(a);
     const msg = showCorrect(a);
     record(q.id, ok); S.results.push({ id: q.id, ok });
-    verdictSlot.replaceChildren(h("div", { class: "verdict " + (ok ? "ok" : "ng"), role: "status" }, h("h3", {}, ok ? "正解" : "不正解"), h("p", {}, msg)));
+    verdictSlot.replaceChildren(h("div", { class: "verdict " + (ok ? "ok" : "ng"), role: "status" }, h("h3", {}, ok ? "正解" : "不正解"), h("p", {}, msg)), explainEl(q));
     checkBtn.hidden = true; nextBtn.hidden = false; nextBtn.focus();
   };
   mount(top, track, card, h("div", { style: "height:14px" }), h("section", { class: "card" }, pad, verdictSlot, h("div", { class: "actions" }, checkBtn, nextBtn)));
+}
+
+// 解説：行ごとに段落。"1 ○ …" は選択肢の判定、"※推定" は理由づけに自信がない箇所
+function explainEl(q) {
+  if (!q.ex) return h("div", { class: "ex" }, h("p", { class: "note muted" }, "この問題の解説は準備中です。"));
+  const lines = q.ex.map(line => {
+    const guess = line.includes("※推定");
+    const text = line.replace("※推定", "").trim();
+    const m = text.match(/^(\d)\s*([○×])\s*(.*)$/);
+    const tail = guess ? h("span", { class: "guess" }, "理由は推定") : null;
+    if (m) return h("p", { class: "item" }, h("b", { class: m[2] === "○" ? "o" : "x" }, `${m[1]} ${m[2]}`), h("span", {}, m[3], tail));
+    return h("p", {}, text, tail);
+  });
+  return h("div", { class: "ex" }, h("h4", {}, "解説"), lines,
+    h("p", { class: "note muted" }, "解説はAIが作成したもので、税関の公式解説ではありません。正答は税関公表のものです。「理由は推定」の箇所は特に、条文等で確認してください。"));
 }
 
 function result() {
