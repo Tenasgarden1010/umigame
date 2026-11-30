@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>通関士 過去問ドリル</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Zen+Old+Mincho:wght@700;900&display=swap">
+<style>
+/* Layout: home = mode picker + progress by subject; drill = one question card with answer pad pinned under it; result = score + review list. */
+:root {
+  --bg: #eef0f3; --surface: #fbfcfd; --sunk: #e2e6eb; --ink: #17202b; --muted: #5a6573; --line: #cbd2db;
+  --accent: #1f4e8c; --accent-ink: #ffffff; --accent-soft: #dce6f4;
+  --ok: #23774a; --ok-bg: #dcf0e3; --ng: #b23b2e; --ng-bg: #f7e0dc; --mark: #8a6a12; --mark-bg: #f4ebcf;
+  --font-display: "Zen Old Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  --font-body: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f141a; --surface: #171e26; --sunk: #0b0f14; --ink: #e2e7ee; --muted: #94a0ae; --line: #2b3542;
+    --accent: #7fb0f0; --accent-ink: #0a1a2e; --accent-soft: #1b2b40;
+    --ok: #7fd4a0; --ok-bg: #16301f; --ng: #f2968a; --ng-bg: #3a1d19; --mark: #e3c26a; --mark-bg: #352d14;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.8; }
+[hidden] { display: none !important; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.app { max-width: 760px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-left, 0px)) 48px max(16px, env(safe-area-inset-right, 0px)); }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 9px 16px; font-weight: 500; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+.btn.ghost { background: transparent; }
+.btn.small { padding: 4px 12px; font-size: 14px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.muted { color: var(--muted); }
+.label { font-size: 12px; letter-spacing: .08em; color: var(--muted); font-weight: 700; margin: 0; }
+
+header.brand { padding: 32px 0 20px; }
+.brand h1 { font-family: var(--font-display); font-weight: 900; font-size: clamp(30px, 7vw, 44px); line-height: 1.2; margin: 0; letter-spacing: .04em; }
+.brand .sub { font-family: var(--font-display); color: var(--accent); font-size: 14px; letter-spacing: .25em; margin: 0 0 4px; }
+.brand p { margin: 8px 0 0; color: var(--muted); max-width: 36em; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
+.panel h2 { font-family: var(--font-display); font-size: 20px; margin: 0; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 4px 14px; font-size: 14px; }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.stat { background: var(--bg); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.stat b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.stat span { font-size: 12px; color: var(--muted); }
+.bar { height: 6px; background: var(--sunk); border-radius: 3px; overflow: hidden; margin-top: 6px; }
+.bar i { display: block; height: 100%; background: var(--accent); }
+.note { font-size: 13px; color: var(--muted); margin: 0; }
+footer { margin-top: 28px; font-size: 12px; color: var(--muted); line-height: 1.7; }
+footer a { color: inherit; }
+.credit { text-align: center; letter-spacing: .05em; margin-top: 12px; }
+
+.top { position: sticky; top: 0; z-index: 2; background: var(--bg); display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.top .prog { font-variant-numeric: tabular-nums; font-weight: 700; }
+.top .spacer { flex: 1; }
+.track { height: 4px; background: var(--sunk); border-radius: 2px; overflow: hidden; margin: 10px 0 14px; }
+.track i { display: block; height: 100%; background: var(--accent); transition: width .2s; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.qhead { display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+.qhead .src { font-family: var(--font-display); font-weight: 700; font-size: 17px; }
+.tag { font-size: 12px; border-radius: 6px; padding: 1px 8px; background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.stem { margin: 0; white-space: pre-wrap; }
+.passage { margin: 0; padding: 12px 14px; background: var(--bg); border-radius: 10px; font-family: var(--font-display); font-weight: 700; line-height: 2; }
+.passage p { margin: 0 0 8px; } .passage p:last-child { margin: 0; }
+.blank { display: inline-block; min-width: 2.6em; text-align: center; border-bottom: 2px solid var(--accent); color: var(--accent); padding: 0 4px; line-height: 1.4; }
+.blank.ok { color: var(--ok); border-color: var(--ok); } .blank.ng { color: var(--ng); border-color: var(--ng); }
+ol.items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+ol.items li { display: grid; grid-template-columns: 2em 1fr; gap: 6px; padding: 8px 10px; border-radius: 10px; border: 1px solid transparent; }
+ol.items li .no { font-weight: 700; color: var(--accent); text-align: center; }
+ol.items li.sel { border-color: var(--accent); background: var(--accent-soft); }
+ol.items li.right { border-color: var(--ok); background: var(--ok-bg); }
+ol.items li.wrong { border-color: var(--ng); background: var(--ng-bg); }
+.qwrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 8px; }
+.qimg { display: block; width: 100%; min-width: 640px; height: auto; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
+@media (prefers-color-scheme: dark) { .qimg { filter: invert(.9) hue-rotate(180deg); } }
+.zoom { font-size: 13px; }
+.choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 4px 12px; margin: 0; padding: 10px 12px; background: var(--bg); border-radius: 10px; font-size: 14px; list-style: none; }
+
+.pad { display: flex; flex-direction: column; gap: 10px; }
+.keys { display: flex; gap: 8px; flex-wrap: wrap; }
+.key { min-width: 52px; height: 48px; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.key.wide { padding: 0 12px; font-size: 14px; }
+.key[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.key.right { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+.key.wrong { background: var(--ng-bg); border-color: var(--ng); color: var(--ng); }
+.fills { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 8px; }
+.fills label { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.fills label b { color: var(--accent); width: 1.4em; flex: none; }
+.fills select { flex: 1; min-width: 0; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 8px; }
+.fills select.ok { border-color: var(--ok); background: var(--ok-bg); } .fills select.ng { border-color: var(--ng); background: var(--ng-bg); }
+.calc { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.calc input { width: 12em; max-width: 100%; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 8px 10px; font-size: 18px; font-variant-numeric: tabular-nums; text-align: right; }
+.verdict { border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.verdict.ok { background: var(--ok-bg); } .verdict.ng { background: var(--ng-bg); }
+.verdict h3 { margin: 0; font-size: 18px; }
+.verdict.ok h3 { color: var(--ok); } .verdict.ng h3 { color: var(--ng); }
+.verdict p { margin: 0; }
+.actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+
+.score { text-align: center; padding: 12px 0 4px; }
+.score b { font-family: var(--font-display); font-size: 56px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.score span { color: var(--muted); }
+.review { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.review li { display: flex; gap: 10px; align-items: baseline; padding: 6px 10px; border-radius: 8px; background: var(--bg); font-size: 14px; }
+.review li .m { font-weight: 700; width: 1.4em; flex: none; }
+.review li.ok .m { color: var(--ok); } .review li.ng .m { color: var(--ng); }
+.review li .t { flex: 1; min-width: 0; }
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<script src="questions.js"></script>
+<script>
+"use strict";
+const META = window.TSK_META, ALL = window.TSK_Q;
+const BYID = Object.fromEntries(ALL.map(q => [q.id, q]));
+const YEARS = Object.keys(META.years).map(Number).sort((a, b) => b - a);
+const SUBJ = { 1: "通関業法", 2: "関税法等", 3: "通関実務" };
+const TYPE = { fill: "選択式（語群）", multi: "選択式（すべて選ぶ）", single: "択一式", calc: "計算式" };
+const IROHA = "イロハニホ";
+const CIRC = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮";
+const KEY = "tsk:v1";
+
+// ---- storage (per-device history) ----
+function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
+function save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
+let hist = load(); // id -> {c, w, last}
+function record(id, ok) {
+  const r = hist[id] || { c: 0, w: 0 };
+  if (ok) r.c++; else r.w++;
+  r.last = ok ? 1 : 0;
+  hist[id] = r; save(hist);
+}
+const wrongIds = () => ALL.filter(q => hist[q.id] && hist[q.id].last === 0).map(q => q.id);
+
+// ---- tiny DOM helper ----
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "class") el.className = v;
+    else if (k === "html") el.innerHTML = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) el.append(k.nodeType ? k : document.createTextNode(k));
+  return el;
+}
+const app = document.getElementById("app");
+function mount(...nodes) { app.replaceChildren(...nodes); window.scrollTo(0, 0); }
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const srcLabel = q => `第${q.y}回 ${SUBJ[q.s]} 第${q.n}問`;
+const yen = n => n.toLocaleString("ja-JP");
+
+// ---- home ----
+const sel = { years: new Set(YEARS), subj: new Set([1, 2, 3]), order: "exam" };
+try { const s = JSON.parse(localStorage.getItem(KEY + ":sel")); if (s) { sel.years = new Set(s.years); sel.subj = new Set(s.subj); sel.order = s.order; } } catch (e) {}
+function saveSel() { try { localStorage.setItem(KEY + ":sel", JSON.stringify({ years: [...sel.years], subj: [...sel.subj], order: sel.order })); } catch (e) {} }
+
+function chipGroup(values, labelOf, set, single) {
+  const wrap = h("div", { class: "chips" });
+  const draw = () => wrap.replaceChildren(...values.map(v => h("button", {
+    class: "chip", type: "button", "aria-pressed": String(single ? set.v === v : set.has(v)),
+    onclick: () => { if (single) set.v = v; else if (set.has(v)) { if (set.size > 1) set.delete(v); } else set.add(v); saveSel(); draw(); onSelChange(); }
+  }, labelOf(v))));
+  draw();
+  return wrap;
+}
+let onSelChange = () => {};
+function pool() { return ALL.filter(q => sel.years.has(q.y) && sel.subj.has(q.s)); }
+
+function home() {
+  const total = ALL.length;
+  const done = ALL.filter(q => hist[q.id]).length;
+  const stats = [1, 2, 3].map(s => {
+    const qs = ALL.filter(q => q.s === s);
+    const tried = qs.filter(q => hist[q.id]);
+    const ok = tried.filter(q => hist[q.id].last === 1).length;
+    const rate = tried.length ? Math.round(ok / tried.length * 100) : null;
+    return h("div", { class: "stat" },
+      h("span", {}, SUBJ[s]),
+      h("b", {}, rate == null ? "—" : rate + "%"),
+      h("span", {}, `${tried.length}/${qs.length}問 解いた`),
+      h("div", { class: "bar" }, h("i", { style: `width:${tried.length / qs.length * 100}%` })));
+  });
+  const countEl = h("span", { class: "muted" });
+  const ord = { v: sel.order };
+  onSelChange = () => { sel.order = ord.v; saveSel(); countEl.textContent = `${pool().length}問`; };
+  onSelChange();
+  const wrong = wrongIds();
+  mount(
+    h("header", { class: "brand" },
+      h("p", { class: "sub" }, "過去問演習"),
+      h("h1", {}, "通関士 過去問ドリル"),
+      h("p", {}, `税関が公開している第${YEARS[YEARS.length - 1]}回〜第${YEARS[0]}回の本試験問題（${total}問）を、1問ずつ解いてすぐ答え合わせできます。`)),
+    h("section", { class: "panel" },
+      h("h2", {}, "問題を選んで解く"),
+      h("p", { class: "label" }, "年度"),
+      chipGroup(YEARS, y => META.years[y].label, sel.years),
+      h("p", { class: "label" }, "科目"),
+      chipGroup([1, 2, 3], s => SUBJ[s], sel.subj),
+      h("p", { class: "label" }, "出題順"),
+      chipGroup(["exam", "shuffle"], v => v === "exam" ? "本番の順" : "シャッフル", ord, true),
+      h("div", { class: "row" },
+        h("button", { class: "btn primary", onclick: () => { let qs = pool(); if (sel.order === "shuffle") qs = shuffle(qs); start(qs.map(q => q.id), "選んだ範囲"); } }, "はじめる"),
+        countEl)),
+    h("section", { class: "panel" },
+      h("h2", {}, "サクッと解く"),
+      h("div", { class: "row" },
+        h("button", { class: "btn", onclick: () => start(shuffle(pool()).slice(0, 10).map(q => q.id), "ランダム10問") }, "上の範囲からランダム10問"),
+        h("button", { class: "btn", disabled: !wrong.length, onclick: () => start(shuffle(wrong), "間違えた問題") }, `間違えた問題を解き直す（${wrong.length}問）`))),
+    h("section", { class: "panel" },
+      h("h2", {}, "これまでの記録"),
+      h("div", { class: "stats" }, stats),
+      h("p", { class: "note" }, `正答率は、各問題の直近の解答で数えています（全${total}問中 ${done}問 解答済み）。記録はこの端末のブラウザにだけ保存されます。`),
+      h("div", { class: "row" }, h("button", { class: "btn ghost small", onclick: () => { if (confirm("これまでの記録を消しますか？")) { hist = {}; save(hist); home(); } } }, "記録を消す"))),
+    footerEl());
+}
+
+function footerEl() {
+  return h("footer", {},
+    h("p", {}, "出典：税関ホームページ「通関士試験」掲載の試験問題及び正答（",
+      h("a", { href: "https://www.customs.go.jp/tsukanshi/index.htm", target: "_blank", rel: "noopener" }, "https://www.customs.go.jp/tsukanshi/index.htm"),
+      "）を加工して作成。問題文はPDFから文字を取り出して整形しており、表や計算を含む一部の問題は問題用紙の画像で表示しています。"),
+    h("p", {}, "収録範囲：第57回〜第59回の全科目（通関実務の輸出申告書・輸入（納税）申告書の作成問題を除く）。正答は税関公表のものです。解説は付けていません。出題当時の法令に基づくため、現在の法令と異なる場合があります。"),
+    h("p", { class: "credit" }, "開発：tenwalker"));
+}
+
+// ---- drill ----
+let S = null; // session {ids, i, results: [{id, ok}], title}
+function start(ids, title) { if (!ids.length) return; S = { ids, i: 0, results: [], title }; question(); }
+
+function question() {
+  const q = BYID[S.ids[S.i]];
+  let answered = false;
+  const top = h("div", { class: "top" },
+    h("button", { class: "btn small ghost", onclick: () => { if (!S.results.length || confirm("ここで終わりにしますか？")) result(); } }, "やめる"),
+    h("span", { class: "muted" }, S.title),
+    h("span", { class: "spacer" }),
+    h("span", { class: "prog" }, `${S.i + 1} / ${S.ids.length}`));
+  const track = h("div", { class: "track" }, h("i", { style: `width:${S.i / S.ids.length * 100}%` }));
+
+  const card = h("article", { class: "card" });
+  card.append(h("div", { class: "qhead" }, h("span", { class: "src" }, srcLabel(q)), h("span", { class: "tag" }, TYPE[q.t]), h("span", { class: "muted", style: "font-size:13px" }, `${q.pts}点`)));
+
+  let itemsEl = null, blankEls = {};
+  if (q.img) {
+    const img = h("img", { class: "qimg", src: q.img, alt: `${srcLabel(q)} の問題文（問題用紙の画像）`, loading: "eager" });
+    card.append(h("div", { class: "qwrap" }, img), h("a", { class: "zoom", href: q.img, target: "_blank", rel: "noopener" }, "画像を大きく開く（横にスクロールしても読めます）"));
+  } else if (q.t === "fill") {
+    const parts = [q.stem, ...q.items];
+    // instruction sentence ends at "マークしなさい。" — keep it plain, put the passage in a box
+    const cut = parts[0].indexOf("マークしなさい。");
+    const instr = cut >= 0 ? parts[0].slice(0, cut + 8) : parts[0];
+    const rest = cut >= 0 ? parts[0].slice(cut + 8) : "";
+    const paras = [rest, ...parts.slice(1)].filter(Boolean);
+    const passage = h("div", { class: "passage" });
+    for (const p of paras) {
+      const el = h("p");
+      for (const seg of p.split(/（([イロハニホ])）/)) {
+        if (seg.length === 1 && IROHA.includes(seg)) {
+          const b = h("span", { class: "blank" }, seg);
+          (blankEls[seg] = blankEls[seg] || []).push(b);
+          el.append("（", b, "）");
+        } else el.append(seg);
+      }
+      passage.append(el);
+    }
+    card.append(h("p", { class: "stem" }, instr), passage,
+      h("ol", { class: "choices" }, q.choices.map((c, i) => h("li", {}, `${CIRC[i]} ${c}`))));
+  } else {
+    card.append(h("p", { class: "stem" }, q.stem));
+    itemsEl = h("ol", { class: "items" }, q.items.map((t, i) => h("li", {}, h("span", { class: "no" }, String(i + 1)), h("span", {}, t))));
+    card.append(itemsEl);
+  }
+
+  // answer pad
+  const pad = h("div", { class: "pad" });
+  const checkBtn = h("button", { class: "btn primary", disabled: true }, "答え合わせ");
+  let getAnswer, grade, showCorrect;
+  const markItems = (selSet) => { if (!itemsEl) return; [...itemsEl.children].forEach((li, i) => li.classList.toggle("sel", selSet.has(i + 1))); };
+
+  if (q.t === "single" || q.t === "multi") {
+    const chosen = new Set();
+    const opts = q.t === "single" ? [1, 2, 3, 4, 5, 0] : [1, 2, 3, 4, 5];
+    const keys = opts.map(v => h("button", {
+      class: "key" + (v === 0 ? " wide" : ""), "aria-pressed": "false",
+      onclick: () => {
+        if (answered) return;
+        if (q.t === "single") { chosen.clear(); chosen.add(v); }
+        else chosen.has(v) ? chosen.delete(v) : chosen.add(v);
+        keys.forEach((k, i) => k.setAttribute("aria-pressed", String(chosen.has(opts[i]))));
+        markItems(chosen); checkBtn.disabled = chosen.size === 0;
+      }
+    }, v === 0 ? "0（該当なし）" : String(v)));
+    pad.append(h("p", { class: "label" }, q.t === "single" ? "一つ選ぶ" : "正しいものをすべて選ぶ（全部合って正解）"), h("div", { class: "keys" }, keys));
+    getAnswer = () => [...chosen].sort();
+    const correct = q.t === "single" ? [q.a] : q.a;
+    grade = a => a.length === correct.length && a.every((v, i) => v === [...correct].sort()[i]);
+    showCorrect = () => {
+      keys.forEach((k, i) => { const v = opts[i]; if (correct.includes(v)) k.classList.add("right"); else if (chosen.has(v)) k.classList.add("wrong"); k.disabled = true; });
+      if (itemsEl) [...itemsEl.children].forEach((li, i) => { li.classList.remove("sel"); if (correct.includes(i + 1)) li.classList.add("right"); else if (chosen.has(i + 1)) li.classList.add("wrong"); });
+      return "正答：" + (correct.length ? correct.map(v => v === 0 ? "0（該当なし）" : v).join("、") : "");
+    };
+  } else if (q.t === "fill") {
+    const selects = q.blanks.map(L => h("select", { "aria-label": `（${L}）に入る語句`, onchange: () => {
+      const v = selects.find(s => s.dataset.l === L).value;
+      (blankEls[L] || []).forEach(b => b.textContent = v ? CIRC[v - 1] : L);
+      checkBtn.disabled = selects.some(s => !s.value);
+    } }, h("option", { value: "" }, "選ぶ"), q.choices.map((c, i) => h("option", { value: i + 1 }, `${CIRC[i]} ${c}`))));
+    selects.forEach((s, i) => s.dataset.l = q.blanks[i]);
+    pad.append(h("p", { class: "label" }, "（ ）に入る語句を選ぶ（空欄ごとに1点）"),
+      h("div", { class: "fills" }, selects.map((s, i) => h("label", {}, h("b", {}, q.blanks[i]), s))));
+    getAnswer = () => selects.map(s => Number(s.value));
+    grade = a => a.every((v, i) => v === q.a[i]);
+    showCorrect = (a) => {
+      let pts = 0;
+      selects.forEach((s, i) => {
+        const ok = a[i] === q.a[i]; if (ok) pts++;
+        s.classList.add(ok ? "ok" : "ng"); s.disabled = true;
+        (blankEls[q.blanks[i]] || []).forEach(b => { b.classList.add(ok ? "ok" : "ng"); b.textContent = `${q.blanks[i]}：${q.choices[q.a[i] - 1]}`; });
+      });
+      return `${pts} / ${q.blanks.length} 空欄 正解　正答：` + q.blanks.map((L, i) => `${L}=${CIRC[q.a[i] - 1]}${q.choices[q.a[i] - 1]}`).join("、");
+    };
+  } else {
+    const inp = h("input", { inputmode: "numeric", autocomplete: "off", placeholder: "例 1,234,500", "aria-label": "計算した額（円）",
+      oninput: () => { checkBtn.disabled = !inp.value.replace(/[^0-9]/g, ""); },
+      onkeydown: e => { if (e.key === "Enter" && !checkBtn.disabled) checkBtn.click(); } });
+    pad.append(h("p", { class: "label" }, "計算した額を入力（円）"), h("div", { class: "calc" }, inp, h("span", {}, "円")));
+    getAnswer = () => Number(inp.value.normalize("NFKC").replace(/[^0-9]/g, ""));
+    grade = a => a === q.a;
+    showCorrect = () => { inp.disabled = true; return `正答：${yen(q.a)}円`; };
+  }
+
+  const verdictSlot = h("div");
+  const nextBtn = h("button", { class: "btn primary", hidden: true, onclick: () => { S.i++; if (S.i < S.ids.length) question(); else result(); } }, S.i + 1 < S.ids.length ? "次の問題へ" : "結果を見る");
+  checkBtn.onclick = () => {
+    if (answered) return; answered = true;
+    const a = getAnswer(); const ok = grade(a);
+    const msg = showCorrect(a);
+    record(q.id, ok); S.results.push({ id: q.id, ok });
+    verdictSlot.replaceChildren(h("div", { class: "verdict " + (ok ? "ok" : "ng"), role: "status" }, h("h3", {}, ok ? "正解" : "不正解"), h("p", {}, msg)));
+    checkBtn.hidden = true; nextBtn.hidden = false; nextBtn.focus();
+  };
+  mount(top, track, card, h("div", { style: "height:14px" }), h("section", { class: "card" }, pad, verdictSlot, h("div", { class: "actions" }, checkBtn, nextBtn)));
+}
+
+function result() {
+  const r = S.results, ok = r.filter(x => x.ok).length;
+  const wrongs = r.filter(x => !x.ok).map(x => x.id);
+  mount(
+    h("header", { class: "brand" }, h("p", { class: "sub" }, S.title), h("h1", {}, "結果")),
+    h("section", { class: "panel" },
+      h("div", { class: "score" }, h("b", {}, r.length ? Math.round(ok / r.length * 100) + "%" : "—"), h("br"), h("span", {}, `${r.length}問中 ${ok}問 正解`)),
+      h("div", { class: "row" },
+        h("button", { class: "btn primary", disabled: !wrongs.length, onclick: () => start(wrongs, "今回間違えた問題") }, `間違えた${wrongs.length}問を解き直す`),
+        h("button", { class: "btn", onclick: home }, "トップへ戻る"))),
+    r.length ? h("section", { class: "panel" }, h("h2", {}, "解いた問題"),
+      h("ul", { class: "review" }, r.map(x => { const q = BYID[x.id]; return h("li", { class: x.ok ? "ok" : "ng" }, h("span", { class: "m" }, x.ok ? "○" : "×"), h("span", { class: "t" }, `${srcLabel(q)}（${TYPE[q.t]}）`)); }))) : null,
+    footerEl());
+}
+
+home();
+</script>
+</body>
+</html>
